@@ -109,10 +109,52 @@ def budget_left(bets, rules, now):
     return round(budget + pl * unit - open_stake * unit), unit
 
 
+# ---------- API-krediter (gratisnivå 500/mån) ----------
+# Tipsen går först. När krediterna börjar ta slut stryks det som är minst viktigt.
+WARN_AT = 50          # notis en gång per period under detta
+CLOSING_MIN = 40      # stängningsodds hämtas inte under detta
+SCORES_MIN = 15       # resultat hämtas inte under detta
+SCORES_PM_MIN = 150   # eftermiddagens resultathämtning bara om det finns gott om krediter
+TIPS_COST = 7         # ungefär vad en tipskörning kostar (1 per liga)
+TIPS_MIN = TIPS_COST + 2
+
+
+def credits_note(left):
+    """Sparar senast kända antal i config/credits och skickar varning en gång per period."""
+    st = db_get("config", "credits") or {}
+    if left is None:
+        return st
+    t = iso(now_utc())
+    if st.get("left") is not None and left > st["left"] + 50:   # ny månad: krediterna har fyllts på
+        st.update(resetAt=t, warned=False, out=False)
+    st.update(left=left, at=t)
+    try:
+        if left < TIPS_MIN and not st.get("out"):
+            core.ntfy_send("Spelkoll: API-krediterna är slut",
+                           f"{left} krediter kvar. Inga nya tips förrän krediterna fylls på nästa period.", "no_entry")
+            st["out"] = st["warned"] = True
+        elif left < WARN_AT and not st.get("warned"):
+            core.ntfy_send("Spelkoll: API-krediterna tar snart slut",
+                           f"{left} krediter kvar. Tipsen prioriteras: stängningsodds pausas under {CLOSING_MIN} "
+                           f"och resultat under {SCORES_MIN} (de kan fyllas i för hand).", "warning")
+            st["warned"] = True
+    except Exception as e:
+        print(f"Varning: ntfy: {e}", file=sys.stderr)
+    db_set("config", "credits", st)
+    return st
+
+
 # ---------- kl 10 och 17 ----------
 def job_tips():
     now = now_utc()
     d = workdir()
+    left_now = core.credits_check(core.api_key())
+    cr = credits_note(left_now)
+    if left_now is not None and left_now < TIPS_MIN:
+        db_set("config", "job", {"lastRun": iso(now), "creditsLeft": left_now,
+                                 "error": "API-krediterna är slut, inga tips förrän de fylls på"})
+        print(f"för få krediter ({left_now}), hoppar över")
+        return
     bets = db_list("bets")
     rules = db_get("config", "rules") or {}
     left, unit = budget_left(bets, rules, now)
@@ -128,6 +170,11 @@ def job_tips():
                 and now - timedelta(days=3) <= ko <= now - timedelta(hours=2) and b["eventId"] not in seen):
             seen.add(b["eventId"])
             settle.append({"eventId": b["eventId"], "sportKey": b["sportKey"]})
+    after = (left_now - TIPS_COST) if left_now is not None else None
+    if after is not None and (after < SCORES_MIN or (now.hour >= 12 and after < SCORES_PM_MIN)):
+        if settle:
+            print(f"resultat hämtas inte nu ({after} krediter efter tipsen)")
+        settle = []
     wjson(d, "settle.json", settle)
     wjson(d, "notified.json", (db_get("config", "notified") or {}).get("ids", []))
 
@@ -191,11 +238,13 @@ def job_tips():
         else:
             db_merge("bets", bid, {"score": s["score"]})
 
-    db_set("config", "job", {"lastRun": out["lastRun"], "creditsLeft": out.get("creditsLeft"),
+    left_end = core.CREDITS_LEFT if core.CREDITS_LEFT is not None else out.get("creditsLeft")
+    credits_note(left_end)
+    db_set("config", "job", {"lastRun": out["lastRun"], "creditsLeft": left_end,
                              "qualifying": out.get("qualifying"), "threshold": out.get("threshold"),
                              "compared": len(out.get("latestOdds", []))})
     print(f"nya tips {created}, uppdaterade {updated}, raderade {deleted}, stängningsodds {clv}, "
-          f"avgjorda {settled}, budget kvar {left} kr, krediter kvar {out.get('creditsLeft')}")
+          f"avgjorda {settled}, budget kvar {left} kr, krediter kvar {left_end}")
 
 
 # ---------- var 15:e minut ----------
@@ -204,10 +253,9 @@ def job_closing():
     d = workdir()
     core.CLOSING_AHEAD_MIN = int(os.environ.get("CLOSING_AHEAD_MIN", "40"))  # GitHubs schema kan vara sent
     bets = db_list("bets")
-    tips = db_list("tips")
     watch, seen = [], set()
-    cands = [t for t in tips.values() if t.get("status") in ("new", "played")]
-    cands += [b for b in bets.values() if b.get("status") == "open"]
+    # Bara spelade matcher: stängningsodds sparas bara på spel, så ospelade tips vore bortkastade krediter.
+    cands = [b for b in bets.values() if b.get("status") == "open" and not b.get("closingOdds")]
     for x in cands:
         ko = parse(x.get("kickoff"))
         if x.get("eventId") and x.get("sportKey") and ko and ko > now and x["eventId"] not in seen:
@@ -218,11 +266,22 @@ def job_closing():
     if not any(w["eventId"] not in done for w in soon):
         print(f"inget att hämta ({len(watch)} bevakade)")
         return
+    left_now = core.credits_check(core.api_key())
+    if left_now is not None and left_now < CLOSING_MIN:
+        credits_note(left_now)
+        print(f"stängningsodds pausade: {left_now} krediter kvar")
+        return
     wjson(d, "watch.json", watch)
     wjson(d, "closing.json", done)
     core.closing()
     done = rjson(d, "closing.json", done)
     db_set("config", "closing", {"events": done})
+    if core.CREDITS_LEFT is not None:
+        credits_note(core.CREDITS_LEFT)
+        try:
+            db_merge("config", "job", {"creditsLeft": core.CREDITS_LEFT})
+        except Exception:
+            pass
     n = 0
     for bid, b in bets.items():
         c = done.get(b.get("eventId") or "")

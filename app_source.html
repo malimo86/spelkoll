@@ -89,6 +89,14 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .tip .minodds{grid-column:1/-1;font-size:.88rem;background:var(--sunk);border-left:3px solid var(--accent,#2f7d4f);border-radius:6px;padding:8px 10px}
 .tip .minodds b{font-size:1.05rem}
 .note{font-size:.82rem;color:var(--muted);background:var(--sunk);border-radius:8px;padding:10px 12px}
+.evalbar{position:relative;height:10px;border-radius:99px;background:var(--sunk);overflow:hidden}
+.evalbar span{position:absolute;inset:0 auto 0 0;background:var(--pos);border-radius:99px}
+.evalbar i{position:absolute;top:0;bottom:0;width:2px;background:var(--muted)}
+.evalgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.evalgrid div{background:var(--sunk);border-radius:8px;padding:10px 12px}
+.evalgrid .l{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.evalgrid .v{font-family:var(--f-mono);font-size:1.15rem;font-weight:600;font-variant-numeric:tabular-nums}
+.evalgrid .s{font-size:.78rem;color:var(--muted)}
 .verdict{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 12px;border-radius:8px;background:var(--sunk)}
 .chart{width:100%;height:auto;display:block}
 .bars{display:grid;gap:8px}
@@ -199,6 +207,13 @@ footer a{color:inherit}
 
   <!-- STATISTIK -->
   <section class="view" id="v-statistik" hidden>
+    <div class="panel" id="evalPanel" style="margin-bottom:20px">
+      <div class="head"><h2>Testperioden</h2><p>Målet är 150–200 spel innan ni spelar för riktiga pengar. CLV är det säkraste måttet så tidigt.</p></div>
+      <div class="evalbar" aria-hidden="true"><span id="evalFill"></span><i style="left:75%"></i></div>
+      <p class="small" id="evalProgress" style="margin:4px 0 12px"></p>
+      <div class="evalgrid" id="evalGrid"></div>
+      <div class="verdict" id="evalVerdict" style="margin-top:12px"></div>
+    </div>
     <div class="panel">
       <div class="head"><h2>Är metoden lönsam?</h2><p>Över få spel är resultatet mest brus. CLV visar tidigare om ni slår marknaden.</p></div>
       <div class="verdict" id="stakeVerdict"></div>
@@ -334,7 +349,7 @@ function renderTips(){
   const fresh = S.tips.filter(t=>t.status!=="played"&&t.status!=="skipped").sort((a,b)=>(a.kickoff||"").localeCompare(b.kickoff||""));
   const badge=$("#tipCount"); badge.hidden=!fresh.length; badge.textContent=fresh.length;
   const j=S.job;
-  $("#jobInfo").textContent = j ? `Senaste körning ${dt(j.lastRun)}. ${n} spel klarade grundregeln i dag, så kravet är ${pct(thr)}.` + (j.creditsLeft!=null?` API-krediter kvar: ${j.creditsLeft}.`:"")
+  $("#jobInfo").textContent = j ? `Senaste körning ${dt(j.lastRun)}. ${n} spel klarade grundregeln i dag, så kravet är ${pct(thr)}.` + (j.creditsLeft!=null?` API-krediter kvar: ${j.creditsLeft}${j.creditsLeft<50?" (få kvar: tipsen prioriteras, stängningsodds och resultat kan pausas)":""}.`:"") + (j.error?` Fel: ${j.error}.`:"")
                                 : "Tips skrivs in här automatiskt vid schemalagda körningar.";
   if (!S.db){ list.append(el("div",{class:"empty"}, el("b",{text:"Den gemensamma loggen är inte ansluten. "}), "Kalkylatorn och trav-kollen fungerar ändå, men tips och spel kan inte sparas här.")); return; }
   const bu=budget();
@@ -536,8 +551,47 @@ function renderTrav(){
   });
 }
 
+// ---------- TESTPERIOD ----------
+const EVAL_GOAL=150, EVAL_END=200;
+// Ren beräkning (ingen DOM): CLV med osäkerhet, och faktiskt resultat mot förväntat enligt edge.
+function evalStats(bets){
+  const n=bets.length;
+  const clvs=bets.map(clv).filter(Number.isFinite), k=clvs.length;
+  const mean=k? clvs.reduce((a,b)=>a+b,0)/k : NaN;
+  const sd=k>1? Math.sqrt(clvs.reduce((a,x)=>a+(x-mean)**2,0)/(k-1)) : NaN;
+  const t=k>1&&sd>0? mean/(sd/Math.sqrt(k)) : NaN;
+  const done=bets.filter(b=>(b.status==="won"||b.status==="lost") && Number.isFinite(b.edge) && b.odds>1);
+  let exp=0, v=0, act=0;
+  for (const b of done){ const s=b.stake||1, p=Math.min(1,(1+b.edge)/b.odds); exp+=s*b.edge; v+=s*s*b.odds*b.odds*p*(1-p); act+=profit(b); }
+  const sdPl=Math.sqrt(v), z=sdPl>0? (act-exp)/sdPl : NaN;
+  return {n, k, mean, sd, t, beat:clvs.filter(x=>x>0).length, m:done.length, exp, act, sdPl, z};
+}
+function renderEval(){
+  const e=evalStats(S.bets);
+  $("#evalFill").style.width=Math.min(100,e.n/EVAL_END*100)+"%";
+  $("#evalProgress").textContent = e.n>=EVAL_END ? `${e.n} spel: testperioden är klar.` : e.n>=EVAL_GOAL ? `${e.n} spel: målet på ${EVAL_GOAL} är nått, ${EVAL_END-e.n} kvar till ${EVAL_END}.` : `${e.n} av ${EVAL_GOAL} spel (${EVAL_GOAL-e.n} kvar). Strecket markerar ${EVAL_GOAL}.`;
+  const u=S.settings.unitKr;
+  const cards=[
+    ["Snitt-CLV", pct(e.mean), e.k? `${e.k} spel med stängningsodds` : "inga stängningsodds än", sgn(e.mean)],
+    ["Slog stängningen", e.k? `${e.beat} av ${e.k}` : "–", e.k? pct(e.beat/e.k,0).replace("+","")+" av spelen" : "", e.k? (e.beat/e.k>0.5?"pos":e.beat/e.k<0.5?"neg":"") : ""],
+    ["Förväntat resultat", (e.exp>0?"+":"")+fmt(e.exp,1)+" e", `summan av edge på ${e.m} avgjorda`, ""],
+    ["Faktiskt resultat", (e.act>0?"+":"")+fmt(e.act,1)+" e", `${e.act-e.exp>=0?"+":""}${fmt(e.act-e.exp,1)} e mot förväntat (${e.act-e.exp>=0?"+":""}${fmt((e.act-e.exp)*u,0)} kr)`, sgn(e.act)]
+  ];
+  const g=$("#evalGrid"); g.replaceChildren();
+  for (const [l,v,sub,c] of cards) g.append(el("div",{}, el("div",{class:"l",text:l}), el("div",{class:"v "+(c||""),text:v}), el("div",{class:"s",text:sub})));
+  let chip, msg;
+  if (e.k<20){ chip=el("span",{class:"chip no",text:"För tidigt"}); msg=`CLV behöver minst 20 spel för att säga något, nu ${e.k}.`; }
+  else if (e.t>=2){ chip=el("span",{class:"chip ok",text:"Slår marknaden"}); msg=`Snitt-CLV ${pct(e.mean)} över ${e.k} spel är klart skilt från noll. Metoden hittar sannolikt värde.`; }
+  else if (e.t>=1){ chip=el("span",{class:"chip w",text:"Lovande"}); msg=`Snitt-CLV ${pct(e.mean)} är positiv men inte säker än (${e.k} spel). Fortsätt samla.`; }
+  else if (e.t>-1){ chip=el("span",{class:"chip no",text:"Oklart"}); msg=`Snitt-CLV ${pct(e.mean)} går inte att skilja från noll över ${e.k} spel.`; }
+  else { chip=el("span",{class:"chip bad",text:"Varningstecken"}); msg=`Snitt-CLV ${pct(e.mean)}: ni får sämre odds än stängningen. Se över reglerna innan riktiga pengar.`; }
+  if (Number.isFinite(e.z) && e.m>=10) msg += Math.abs(e.z)<=2 ? ` Resultatet ligger inom normal tur och otur kring det förväntade.` : e.z>2 ? ` Resultatet är ovanligt bra mot det förväntade: räkna med att en del är tur.` : ` Resultatet är ovanligt dåligt mot det förväntade: kontrollera att edge räknas rätt.`;
+  const v=$("#evalVerdict"); v.replaceChildren(chip, el("span",{text:msg}));
+}
+
 // ---------- STATISTIK ----------
 function renderStats(){
+  renderEval();
   const s=summarize(S.bets), st=S.settings;
   const v=$("#stakeVerdict"); v.replaceChildren();
   let chip, msg;

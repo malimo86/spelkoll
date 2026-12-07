@@ -46,6 +46,8 @@ MAX_EDGE = 0.20         # högre edge än så är nästan alltid fel data, inte 
 CLOSING_AHEAD_MIN = 20   # stängningsläget hämtar odds när en bevakad match startar inom så här många minuter
 CLOSE_WINDOW_MIN = 90  # odds inom så här många minuter före start sparas som stängningsodds
 
+CREDITS_LEFT = None      # senast kända antal API-krediter (sätts vid varje anrop)
+
 RULES = {"minOdds": 1.80, "minEdge": 0.05, "raisedEdge": 0.065, "crowd": 10, "commission": 0.02}
 # --------------------------------------------------------------------------
 
@@ -118,7 +120,29 @@ def fetch(sport_key, key, event_ids=None):
     url = f"https://api.the-odds-api.com/v4/sports/{sport_key}/odds?{q}"
     with urllib.request.urlopen(url, timeout=30) as r:
         left = r.headers.get("x-requests-remaining")
+        _note_left(left)
         return json.load(r), left
+
+
+def _note_left(v):
+    global CREDITS_LEFT
+    try:
+        CREDITS_LEFT = int(float(v))
+    except (TypeError, ValueError):
+        pass
+
+
+def credits_check(key):
+    """Antal krediter kvar, utan kostnad (listan över ligor är gratis). None om det inte gick."""
+    try:
+        url = "https://api.the-odds-api.com/v4/sports?" + urllib.parse.urlencode({"apiKey": key})
+        with urllib.request.urlopen(url, timeout=30) as r:
+            _note_left(r.headers.get("x-requests-remaining"))
+            r.read()
+    except Exception as e:
+        print(f"Varning: kunde inte läsa krediter ({e})", file=sys.stderr)
+        return None
+    return CREDITS_LEFT
 
 
 def fetch_scores(key):
@@ -138,6 +162,7 @@ def fetch_scores(key):
         q = urllib.parse.urlencode({"apiKey": key, "daysFrom": 3, "dateFormat": "iso", "eventIds": ",".join(sorted(ids))})
         try:
             with urllib.request.urlopen(f"https://api.the-odds-api.com/v4/sports/{sk}/scores?{q}", timeout=30) as r:
+                _note_left(r.headers.get("x-requests-remaining"))
                 games = json.load(r)
         except Exception as e:
             print(f"Varning: resultat {sk}: {e}", file=sys.stderr)
