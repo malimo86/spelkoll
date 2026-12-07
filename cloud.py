@@ -21,7 +21,9 @@ def _req(method, path, body=None, params=None, prefer=None):
     url = f"{SB_URL}/rest/v1/{path}"
     if params:
         url += "?" + urllib.parse.urlencode(params)
-    h = {"apikey": SB_KEY, "Authorization": f"Bearer {SB_KEY}", "Content-Type": "application/json"}
+    h = {"apikey": SB_KEY, "Content-Type": "application/json"}
+    if SB_KEY.startswith("eyJ"):  # äldre service_role-nyckel (JWT); nya sb_secret_-nycklar räcker i apikey
+        h["Authorization"] = f"Bearer {SB_KEY}"
     if prefer:
         h["Prefer"] = prefer
     data = json.dumps(body).encode("utf-8") if body is not None else None

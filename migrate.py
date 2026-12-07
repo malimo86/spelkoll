@@ -5,7 +5,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 up = os.path.dirname(HERE)
 os.environ["SUPABASE_URL"] = open(os.path.join(up, "supabase_url.txt"), encoding="utf-8").read().strip()
 os.environ["SUPABASE_SERVICE_KEY"] = open(os.path.join(up, "supabase_service_key.txt"), encoding="utf-8").read().strip()
-import cloud
+import importlib, cloud
+cloud.SB_URL, cloud.SB_KEY = os.environ["SUPABASE_URL"].rstrip("/"), os.environ["SUPABASE_SERVICE_KEY"]
 data = json.load(open(sys.argv[1] if len(sys.argv) > 1 else os.path.join(up, "export.json"), encoding="utf-8"))
 rows = [{"collection": c, "id": i, "data": d} for c, docs in data.items() for i, d in docs.items()]
 for k in range(0, len(rows), 200):
