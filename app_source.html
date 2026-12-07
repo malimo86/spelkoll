@@ -1,0 +1,651 @@
+<title>Spelkoll</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* Layout: sticky tab bar over one working column; summary strip first, detail below. Odds always in mono. */
+:root{
+  --bg:#f3f5f4; --surface:#ffffff; --sunk:#e8ecea; --line:#d3dad7;
+  --fg:#16201c; --muted:#5b6a64;
+  --accent:#0f6b52; --accent-fg:#ffffff; --accent-soft:#d8eee6;
+  --pos:#127a4a; --neg:#b3362b; --warn:#9a6500; --warn-soft:#f6ead2; --neg-soft:#f6dedb;
+  --f-display:"Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --f-body:"IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --f-mono:"IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --r:10px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#101614; --surface:#18201d; --sunk:#0c1110; --line:#2b3632;
+  --fg:#e4ece8; --muted:#93a39c;
+  --accent:#3fc398; --accent-fg:#06221a; --accent-soft:#173a2f;
+  --pos:#4fd08f; --neg:#f07a6c; --warn:#e3b04f; --warn-soft:#3a2f17; --neg-soft:#3d1f1b;
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#101614; --surface:#18201d; --sunk:#0c1110; --line:#2b3632;
+  --fg:#e4ece8; --muted:#93a39c;
+  --accent:#3fc398; --accent-fg:#06221a; --accent-soft:#173a2f;
+  --pos:#4fd08f; --neg:#f07a6c; --warn:#e3b04f; --warn-soft:#3a2f17; --neg-soft:#3d1f1b;
+  color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.5}
+*{box-sizing:border-box}
+.wrap{max-width:1040px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;gap:12px;padding-block:12px 4px;flex-wrap:wrap}
+h1{font-family:var(--f-display);font-weight:750;font-size:1.5rem;margin:0;letter-spacing:-.01em}
+.sync{font-size:.8rem;color:var(--muted);margin-left:auto}
+nav{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+nav a{padding:10px 12px;color:var(--muted);text-decoration:none;font-weight:500;border-bottom:2px solid transparent;white-space:nowrap}
+nav a[aria-current="page"]{color:var(--fg);border-color:var(--accent)}
+nav a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.badge{display:inline-block;min-width:1.4em;padding:0 .4em;margin-left:4px;border-radius:99px;background:var(--accent);color:var(--accent-fg);font-size:.72rem;font-weight:600;text-align:center}
+main{padding-block:20px 48px;display:grid;gap:20px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.kpi{background:var(--surface);padding:12px 14px}
+.kpi .l{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.kpi .v{font-family:var(--f-mono);font-size:1.3rem;font-weight:600;font-variant-numeric:tabular-nums}
+.kpi .s{font-size:.78rem;color:var(--muted)}
+h2{font-family:var(--f-display);font-weight:600;font-size:1.2rem;margin:0;text-wrap:balance}
+h3{font-size:.95rem;margin:0;font-weight:600}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:grid;gap:14px;min-width:0}
+.head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.head p{margin:0;color:var(--muted);font-size:.88rem}
+.muted{color:var(--muted)}
+.small{font-size:.82rem}
+.mono,.num{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.pos{color:var(--pos)} .neg{color:var(--neg)} .warn{color:var(--warn)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+th{font-weight:500;color:var(--muted);text-align:left;font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.num,th.num{text-align:right}
+tr:last-child td{border-bottom:0}
+input,select{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;min-width:0}
+input.o{width:5.2em;font-family:var(--f-mono);text-align:right}
+label.f{display:grid;gap:3px;font-size:.8rem;color:var(--muted)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+button{font:inherit;font-weight:500;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--muted)}
+button.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+button.ghost{border-color:transparent;background:transparent;color:var(--muted);padding:4px 8px}
+button:disabled{opacity:.5;cursor:not-allowed}
+.chip{display:inline-block;font-size:.72rem;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.chip.ok{background:var(--accent-soft);color:var(--pos)}
+.chip.no{background:var(--sunk);color:var(--muted)}
+.chip.w{background:var(--warn-soft);color:var(--warn)}
+.chip.bad{background:var(--neg-soft);color:var(--neg)}
+.tips{display:grid;gap:10px}
+.tip{border:1px solid var(--line);border-radius:8px;padding:12px;display:grid;grid-template-columns:1fr auto;gap:6px 14px;align-items:center}
+.tip .ev{font-weight:600}
+.tip .meta{font-size:.8rem;color:var(--muted)}
+.tip .kick{font-size:.88rem;font-weight:600;color:var(--accent)}
+.tip .kick.past{color:var(--neg)}
+.tip .figs{display:flex;gap:16px;font-family:var(--f-mono);font-variant-numeric:tabular-nums;text-align:right}
+.tip .figs div span{display:block;font-family:var(--f-body);font-size:.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.tip .acts{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tip details{grid-column:1/-1;font-size:.82rem}
+.empty{border:1px dashed var(--line);border-radius:8px;padding:18px;color:var(--muted);font-size:.9rem}
+.empty b{color:var(--fg)}
+.tip .minodds{grid-column:1/-1;font-size:.88rem;background:var(--sunk);border-left:3px solid var(--accent,#2f7d4f);border-radius:6px;padding:8px 10px}
+.tip .minodds b{font-size:1.05rem}
+.note{font-size:.82rem;color:var(--muted);background:var(--sunk);border-radius:8px;padding:10px 12px}
+.verdict{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 12px;border-radius:8px;background:var(--sunk)}
+.chart{width:100%;height:auto;display:block}
+.bars{display:grid;gap:8px}
+.bar{display:grid;grid-template-columns:7.5em 1fr 5.5em;gap:10px;align-items:center;font-size:.85rem}
+.bar .t{height:12px;background:var(--sunk);border-radius:3px;position:relative;overflow:hidden}
+.bar .t i{position:absolute;top:0;bottom:0;border-radius:3px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px}
+.confirm{display:inline-flex;gap:6px;align-items:center;font-size:.8rem}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:8px;font-size:.88rem;z-index:20}
+footer{font-size:.78rem;color:var(--muted);padding-block:0 32px}
+footer a{color:inherit}
+@media (max-width:560px){.tip{grid-template-columns:1fr}.tip .figs{text-align:left}.bar{grid-template-columns:6em 1fr 4.8em}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<header>
+  <div class="wrap">
+    <div class="top"><h1>Spelkoll</h1><span class="sync" id="sync">Ansluter till den gemensamma loggen…</span></div>
+    <nav id="nav" aria-label="Vyer">
+      <a href="#tips">Tips<span class="badge" id="tipCount" hidden></span></a>
+      <a href="#kalkyl">Kalkylator</a>
+      <a href="#trav">Trav</a>
+      <a href="#logg">Logg</a>
+      <a href="#statistik">Statistik</a>
+      <a href="#regler">Regler</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap">
+<main>
+  <section class="kpis" id="kpis" aria-label="Sammanfattning"></section>
+
+  <!-- TIPS -->
+  <section class="view" id="v-tips">
+    <div class="panel">
+      <div class="head"><h2>Dagens värdespel</h2><p id="jobInfo">Tips skrivs in här automatiskt vid schemalagda körningar.</p></div>
+      <div class="tips" id="tipList"></div>
+    </div>
+  </section>
+
+  <!-- KALKYLATOR -->
+  <section class="view" id="v-kalkyl" hidden>
+    <div class="panel">
+      <div class="head"><h2>Edge-kalkylator</h2><p>Skarpa källor ger rättvist pris. Bolagens odds jämförs mot det.</p></div>
+      <div class="row">
+        <label class="f" style="flex:2 1 220px">Match<input id="cEvent" value="Frölunda – Färjestad"></label>
+        <label class="f" style="flex:1 1 120px">Sport<select id="cSport"></select></label>
+        <label class="f" style="flex:1 1 120px">Marknad<select id="cWay"><option value="3">1 X 2</option><option value="2">Två utfall</option></select></label>
+        <label class="f" style="flex:1 1 150px">Start<input id="cKick" type="datetime-local"></label>
+      </div>
+      <p class="small muted" id="cExample">Ifyllt med ett exempel. Skriv över med riktiga odds.</p>
+      <div>
+        <h3>Skarpa källor (rättvist pris)</h3>
+        <div class="scroll"><table id="srcTable"></table></div>
+        <button class="ghost" id="addSrc">+ Lägg till källa</button>
+      </div>
+      <div>
+        <h3>Spelbolag att spela hos</h3>
+        <div class="scroll"><table id="offTable"></table></div>
+        <button class="ghost" id="addOff">+ Lägg till bolag</button>
+      </div>
+      <div>
+        <h3>Resultat</h3>
+        <div class="scroll"><table id="resTable"></table></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TRAV -->
+  <section class="view" id="v-trav" hidden>
+    <div class="panel">
+      <div class="head"><h2>Trav-kollen</h2><p>Från cirka 10 minuter före start: Svenska Spels fasta odds mot ATG:s vinnarodds.</p></div>
+      <div class="row">
+        <label class="f" style="flex:2 1 200px">Lopp<input id="tRace" value="Solvalla V75-1"></label>
+        <label class="f" style="flex:1 1 150px">Start<input id="tKick" type="datetime-local"></label>
+      </div>
+      <p class="small muted">Ifyllt med ett exempel. Flagga = SvS-odds × <span id="tFac"></span> / ATG-odds &gt; <span id="tThr"></span>.</p>
+      <div class="scroll"><table id="travTable"></table></div>
+      <button class="ghost" id="addHorse">+ Lägg till häst</button>
+    </div>
+  </section>
+
+  <!-- LOGG -->
+  <section class="view" id="v-logg" hidden>
+    <div class="panel">
+      <div class="head"><h2>Spellogg</h2><p>Fyll i resultat och stängningsodds. CLV räknas som ditt odds / stängningsodds − 1.</p></div>
+      <div class="row">
+        <label class="f">Visa<select id="lFilter"><option value="all">Alla</option><option value="open">Öppna</option><option value="settled">Avgjorda</option></select></label>
+        <label class="f">Sport<select id="lSport"><option value="all">Alla sporter</option></select></label>
+        <button id="lAddToggle" style="margin-left:auto">+ Lägg till spel manuellt</button>
+      </div>
+      <form id="lAdd" class="panel" style="background:var(--bg)" hidden>
+        <div class="row">
+          <label class="f" style="flex:2 1 200px">Match / lopp<input id="mEvent" required></label>
+          <label class="f" style="flex:1 1 120px">Spel<input id="mSel" placeholder="t.ex. 1, Över 5,5" required></label>
+          <label class="f" style="flex:1 1 110px">Sport<select id="mSport"></select></label>
+          <label class="f" style="flex:1 1 120px">Bolag<input id="mBook" value="Svenska Spel"></label>
+          <label class="f">Odds<input id="mOdds" class="o" inputmode="decimal" required></label>
+          <label class="f">Edge %<input id="mEdge" class="o" inputmode="decimal"></label>
+          <label class="f">Enheter<input id="mStake" class="o" inputmode="decimal" value="1"></label>
+          <button class="pri" type="submit">Spara</button>
+        </div>
+      </form>
+      <div class="scroll"><table id="logTable"></table></div>
+    </div>
+  </section>
+
+  <!-- STATISTIK -->
+  <section class="view" id="v-statistik" hidden>
+    <div class="panel">
+      <div class="head"><h2>Är metoden lönsam?</h2><p>Över få spel är resultatet mest brus. CLV visar tidigare om ni slår marknaden.</p></div>
+      <div class="verdict" id="stakeVerdict"></div>
+      <div>
+        <h3>Resultat över tid (enheter)</h3>
+        <div id="cumChart"></div>
+      </div>
+    </div>
+    <div class="two" style="margin-top:20px">
+      <div class="panel"><h3>Resultat per sport</h3><div class="bars" id="sportBars"></div></div>
+      <div class="panel"><h3>Snitt-CLV per sport</h3><div class="bars" id="clvBars"></div></div>
+    </div>
+    <div class="panel" style="margin-top:20px">
+      <h3>Per edge-nivå</h3>
+      <p class="small muted" style="margin:0">Om de högsta edgarna inte går bättre än de lägsta kan konsensuspriset vara fel.</p>
+      <div class="scroll"><table id="edgeTable"></table></div>
+    </div>
+  </section>
+
+  <!-- REGLER -->
+  <section class="view" id="v-regler" hidden>
+    <div class="panel">
+      <div class="head"><h2>Regler</h2><p>Gäller för båda och för de automatiska tipsen. Ändringar sparas för alla.</p></div>
+      <form id="rForm" class="row">
+        <label class="f">Budget/månad (kr)<input id="r_budgetKr" class="o" inputmode="numeric"></label>
+        <label class="f">Lägsta odds<input id="r_minOdds" class="o" inputmode="decimal"></label>
+        <label class="f">Lägsta edge %<input id="r_minEdge" class="o" inputmode="decimal"></label>
+        <label class="f">Höjd edge %<input id="r_raisedEdge" class="o" inputmode="decimal"></label>
+        <label class="f">Höj när fler än (spel/dag)<input id="r_crowd" class="o" inputmode="numeric"></label>
+        <label class="f">Enhet (kr)<input id="r_unitKr" class="o" inputmode="numeric"></label>
+        <label class="f">Börskommission %<input id="r_commission" class="o" inputmode="decimal"></label>
+        <label class="f">Travfaktor<input id="r_travFactor" class="o" inputmode="decimal"></label>
+        <label class="f">Travgräns<input id="r_travThreshold" class="o" inputmode="decimal"></label>
+        <button class="pri" type="submit">Spara regler</button>
+      </form>
+      <div class="note">
+        <b>Så räknas det.</b> Varje källas odds görs marginalfria med power-metoden: (1/odds)<sup>k</sup> för varje utfall, där k väljs så att summan blir 1. Det drar ner skrällarnas chans mer än favoriternas, så som bolagen lägger sin marginal.
+        Medelvärdet över källorna blir konsensus. Edge = sannolikhet × bolagets odds − 1.
+        På en börs används oddset efter kommission: 1 + (odds − 1) × (1 − kommission).
+        Insatsen är en fast enhet tills ni har 50–100 spel med plus och positiv CLV.
+        Budgeten är en förlustgräns per månad: kvar = budget + månadens resultat − insatser på öppna spel.
+        När det som är kvar inte räcker till en enhet döljs tipsen och notiserna stängs av.
+      </div>
+    </div>
+  </section>
+</main>
+<footer>Spel har åldersgräns 18 år. Stödlinjen: 020-81 91 00. Spelpaus: <a href="https://www.spelpaus.se" target="_blank" rel="noopener">spelpaus.se</a></footer>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(() => {
+"use strict";
+const $ = (s, r=document) => r.querySelector(s);
+const SPORTS = ["Fotboll","Hockey","Trav","Basket","Tennis","Övrigt"];
+const DEFAULTS = {minOdds:1.80,minEdge:0.05,raisedEdge:0.065,crowd:10,unitKr:50,commission:0.02,travFactor:0.85,travThreshold:1.05,budgetKr:1000};
+const S = {db:null, settings:{...DEFAULTS}, settingsVer:false, bets:[], tips:[], job:null, live:false, showAnyway:false};
+
+// Monthly loss budget: budget + this month's settled result − stakes on open bets (all in kr)
+function budget(){
+  const st=S.settings, u=st.unitKr, m=new Date().toISOString().slice(0,7);
+  const month=S.bets.filter(b=>((b.settledAt||b.created)||"").slice(0,7)===m && b.status!=="open");
+  const plKr=month.reduce((a,b)=>a+profit(b),0)*u;
+  const openKr=S.bets.filter(b=>b.status==="open").reduce((a,b)=>a+(b.stake||1),0)*u;
+  const left=st.budgetKr+plKr-openKr;
+  return {left, plKr, openKr, total:st.budgetKr, out: left < u, month:new Date().toLocaleString("sv-SE",{month:"long"})};
+}
+
+// ---------- helpers ----------
+const num = v => { if (v===null||v===undefined) return NaN; const n = parseFloat(String(v).replace(",",".").replace(/\s/g,"")); return n; };
+const fmt = (n,d=2) => Number.isFinite(n) ? n.toLocaleString("sv-SE",{minimumFractionDigits:d,maximumFractionDigits:d}) : "–";
+const pct = (n,d=1) => Number.isFinite(n) ? (n>0?"+":"") + (n*100).toLocaleString("sv-SE",{minimumFractionDigits:d,maximumFractionDigits:d}) + " %" : "–";
+const sgn = n => !Number.isFinite(n) ? "" : n>0 ? "pos" : n<0 ? "neg" : "";
+const el = (tag, attrs={}, ...kids) => { const e=document.createElement(tag); for (const [k,v] of Object.entries(attrs)) { if (k==="class") e.className=v; else if (k==="text") e.textContent=v; else if (k.startsWith("on")) e.addEventListener(k.slice(2),v); else if (v!==false && v!=null) e.setAttribute(k, v===true?"":v); } for (const k of kids) if (k!=null) e.append(k); return e; };
+const id = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+const today = () => new Date().toISOString().slice(0,10);
+const dt = iso => { if(!iso) return ""; const d=new Date(iso); return isNaN(d)?"":d.toLocaleString("sv-SE",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}); };
+const ago = iso => { const m=(Date.now()-new Date(iso))/6e4; if(!Number.isFinite(m)) return null; return {m, text: m<2?"nyss": m<60? `${Math.round(m)} min sedan` : m<1440? `${fmt(m/60, m<600?1:0)} h sedan` : `${Math.round(m/1440)} dygn sedan`}; };
+const until = iso => { const m=(new Date(iso)-Date.now())/6e4; if(!Number.isFinite(m)||m<0) return ""; return m<60? ` (om ${Math.round(m)} min)` : m<1440? ` (om ${fmt(m/60, m<600?1:0)} h)` : ` (om ${Math.round(m/1440)} dygn)`; };
+let toastT; const toast = m => { const t=$("#toast"); t.textContent=m; t.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>t.hidden=true,2600); };
+const effOdds = (o, exch, c) => exch ? 1 + (o-1)*(1-c) : o;
+
+// Margin-free probabilities for one source's odds
+// Power method: find k so that sum((1/odds)^k) = 1 (trims longshots more than favourites)
+function fairProbs(odds){
+  const inv = odds.map(o=>1/o), sum=a=>a.reduce((x,y)=>x+y,0);
+  if (sum(inv)<=1) { const s=sum(inv); return inv.map(x=>x/s); }
+  let lo=1, hi=3; for (let i=0;i<60;i++){ const k=(lo+hi)/2; if (sum(inv.map(x=>x**k))>1) lo=k; else hi=k; }
+  const p=inv.map(x=>x**hi), s=sum(p); return p.map(x=>x/s);
+}
+
+// Edge threshold for today: raise if more than `crowd` tips qualified today at the base level
+function todaysThreshold(){
+  const st=S.settings, d=today();
+  const n = S.tips.filter(t => (t.created||"").slice(0,10)===d && t.edge>=st.minEdge && t.odds>=st.minOdds).length;
+  return {thr: n>st.crowd ? st.raisedEdge : st.minEdge, n};
+}
+
+// ---------- bet maths ----------
+function profit(b){ const s=b.stake||1; if (b.status==="won") return s*(b.odds-1); if (b.status==="lost") return -s; return 0; }
+function clv(b){ const c=num(b.closingOdds); return Number.isFinite(c)&&c>1 ? b.odds/c-1 : NaN; }
+function summarize(list){
+  const settled = list.filter(b=>b.status==="won"||b.status==="lost"||b.status==="void");
+  const staked = settled.filter(b=>b.status!=="void").reduce((a,b)=>a+(b.stake||1),0);
+  const pl = settled.reduce((a,b)=>a+profit(b),0);
+  const clvs = list.map(clv).filter(Number.isFinite);
+  const edges = list.map(b=>b.edge).filter(Number.isFinite);
+  return {n:list.length, settled:settled.length, open:list.length-settled.length, staked, pl, roi: staked? pl/staked : NaN,
+    clv: clvs.length? clvs.reduce((a,b)=>a+b,0)/clvs.length : NaN, clvN:clvs.length, clvBeat: clvs.filter(x=>x>0).length,
+    edge: edges.length? edges.reduce((a,b)=>a+b,0)/edges.length : NaN,
+    wins: settled.filter(b=>b.status==="won").length};
+}
+
+// ---------- KPIs ----------
+function renderKpis(){
+  const s=summarize(S.bets), u=S.settings.unitKr, bu=budget();
+  const k=[
+    ["Budget kvar", fmt(bu.left,0)+" kr", `av ${fmt(bu.total,0)} kr i ${bu.month}` + (bu.openKr?`, ${fmt(bu.openKr,0)} kr i öppna spel`:""), bu.out?"neg":bu.left<bu.total*0.25?"warn":""],
+    ["Spel", String(s.n), `${s.open} öppna`],
+    ["Resultat", (s.pl>0?"+":"")+fmt(s.pl,1)+" e", `${s.pl>0?"+":""}${fmt(s.pl*u,0)} kr`, sgn(s.pl)],
+    ["ROI", pct(s.roi), `${fmt(s.staked,0)} enheter insatt`, sgn(s.roi)],
+    ["Snitt-CLV", pct(s.clv), s.clvN?`slog stängning ${s.clvBeat} av ${s.clvN}`:"inga stängningsodds än", sgn(s.clv)],
+    ["Snitt-edge", pct(s.edge), "vid spel"]
+  ];
+  const box=$("#kpis"); box.replaceChildren();
+  for (const [l,v,sub,c] of k) box.append(el("div",{class:"kpi"}, el("div",{class:"l",text:l}), el("div",{class:"v "+(c||""),text:v}), el("div",{class:"s",text:sub})));
+}
+
+// ---------- TIPS ----------
+function renderTips(){
+  const list=$("#tipList"); list.replaceChildren();
+  const {thr,n}=todaysThreshold();
+  const fresh = S.tips.filter(t=>t.status!=="played"&&t.status!=="skipped").sort((a,b)=>(a.kickoff||"").localeCompare(b.kickoff||""));
+  const badge=$("#tipCount"); badge.hidden=!fresh.length; badge.textContent=fresh.length;
+  const j=S.job;
+  $("#jobInfo").textContent = j ? `Senaste körning ${dt(j.lastRun)}. ${n} spel klarade grundregeln i dag, så kravet är ${pct(thr)}.` + (j.creditsLeft!=null?` API-krediter kvar: ${j.creditsLeft}.`:"")
+                                : "Tips skrivs in här automatiskt vid schemalagda körningar.";
+  if (!S.db){ list.append(el("div",{class:"empty"}, el("b",{text:"Den gemensamma loggen är inte ansluten. "}), "Kalkylatorn och trav-kollen fungerar ändå, men tips och spel kan inte sparas här.")); return; }
+  const bu=budget();
+  if (bu.out && fresh.length && !S.showAnyway){
+    list.append(el("div",{class:"empty"}, el("b",{text:`Budgeten för ${bu.month} är slut. `}),
+      `Kvar: ${fmt(bu.left,0)} kr, och en enhet är ${fmt(S.settings.unitKr,0)} kr. ${fresh.length} tips är dolda. Budgeten fylls på den 1:a nästa månad eller när öppna spel vinner. `,
+      el("button",{class:"ghost",onclick:()=>{S.showAnyway=true;renderTips();}},"Visa tipsen ändå")));
+    return;
+  }
+  if (bu.out && fresh.length) list.append(el("div",{class:"note",text:`Budgeten för ${bu.month} är slut. Tipsen visas bara för information.`}));
+  if (!fresh.length){
+    list.append(el("div",{class:"empty"}, el("b",{text:"Inga nya tips just nu. "}),
+      "När den schemalagda körningen hittar spel där ett svenskt bolag har minst ", pct(thr), " edge och odds på minst ", fmt(S.settings.minOdds), " dyker de upp här. Du kan också räkna själv i ", el("a",{href:"#kalkyl",text:"kalkylatorn"}), "."));
+    return;
+  }
+  for (const t of fresh){
+    const past = t.kickoff && new Date(t.kickoff) < new Date();
+    const card = el("article",{class:"tip"},
+      el("div",{}, el("div",{class:"ev",text:t.event||"Okänd match"}),
+        t.kickoff ? el("div",{class:"kick"+(past?" past":""),text:"Matchstart "+dt(t.kickoff)+until(t.kickoff)}) : null,
+        el("div",{class:"meta",text:[t.sport,t.league, `Spel: ${t.selection}`, `hos ${t.book}`].filter(Boolean).join(" · ")})),
+      el("div",{class:"figs"},
+        el("div",{}, el("span",{text:"Odds"}), fmt(t.odds)),
+        el("div",{}, el("span",{text:"Rättvist"}), fmt(1/t.prob)),
+        el("div",{class:"pos"}, el("span",{text:"Edge"}), pct(t.edge))),
+    );
+    const mpo = minPlayOdds(t, thr);
+    if (mpo) card.append(el("div",{class:"minodds"}, "Spela bara om oddset är minst ", el("b",{text:fmt(mpo)}),
+      ` hos ${t.book}` + (isExch(t.book) ? " (före kommission)" : "") + ". Lägre än så klarar tipset inte regeln."));
+    const fr = ago(t.fetchedAt || (S.job && S.job.lastRun));
+    const acts = el("div",{class:"acts"},
+      t.edge>=thr ? el("span",{class:"chip ok",text:"Klarar regeln"}) : el("span",{class:"chip w",text:`Under dagens krav ${pct(thr)}`}),
+      past ? el("span",{class:"chip bad",text:"Har startat"}) : null,
+      fr ? el("span",{class: fr.m>180 ? "chip w" : "chip no", title:"När oddsen senast hämtades. Kontrollera oddset hos bolaget innan du spelar.", text: fr.m>180 ? `Odds från ${fr.text}, kolla hos bolaget` : `Odds från ${fr.text}`}) : null,
+      el("button",{class:"pri",onclick:()=>playTip(t)},"Spelat – logga"),
+      el("button",{onclick:()=>setTip(t,"skipped")},"Skippa"));
+    card.append(acts);
+    if (Array.isArray(t.sources)&&t.sources.length){
+      const tb=el("table",{}, el("tr",{}, el("th",{text:"Källa"}), el("th",{class:"num",text:"Odds"})));
+      for (const s of t.sources) tb.append(el("tr",{}, el("td",{text:s.name}), el("td",{class:"num mono",text:fmt(num(s.odds))})));
+      card.append(el("details",{}, el("summary",{text:"Källor bakom priset"}), tb));
+    }
+    list.append(card);
+  }
+}
+function isExch(book){ return /smarkets|betfair|matchbook|börs/i.test(book||""); }
+// Lägsta odds på kupongen för att tipset ska klara dagens krav (räknas med appens aktuella regler).
+function minPlayOdds(t, thr){
+  const p = num(t.prob); if (!(p>0)) return null;
+  let need = Math.max(S.settings.minOdds, (1+thr)/p);
+  if (isExch(t.book)) need = 1 + (need-1)/(1-S.settings.commission);
+  return Math.ceil(Math.round(need*1e6)/1e4)/100;
+}
+async function setTip(t,status){
+  try { await S.db.doc("tips/"+t.id).update({status}); toast(status==="skipped"?"Tipset skippat":"Tipset markerat som spelat"); }
+  catch(e){ toast("Kunde inte spara: "+(e.message||e.code)); }
+}
+async function playTip(t){
+  const bet = {created:new Date().toISOString(), event:t.event, sport:t.sport||"Övrigt", league:t.league||"", kickoff:t.kickoff||"",
+    selection:t.selection, book:t.book, odds:t.odds, prob:t.prob, edge:t.edge, stake:1, status:"open", source:"tips", tipId:t.id, eventId:t.eventId||null, sportKey:t.sportKey||null};
+  if (await saveBet(bet)) await setTip(t,"played");
+}
+
+// ---------- BETS ----------
+async function saveBet(b){
+  if (!S.db){ toast("Loggen är inte ansluten, spelet sparades inte"); return false; }
+  try { await S.db.doc("bets/"+id("b")).set(b); toast("Spelet loggat"); return true; }
+  catch(e){ toast(e.code==="quota_exceeded" ? "Loggen är full. Ta bort gamla spel först." : "Kunde inte spara: "+(e.message||e.code)); return false; }
+}
+async function patchBet(b, patch){ try { await S.db.doc("bets/"+b.id).update(patch); } catch(e){ toast("Kunde inte spara: "+(e.message||e.code)); } }
+
+function renderLog(){
+  const t=$("#logTable"); t.replaceChildren();
+  const f=$("#lFilter").value, sp=$("#lSport").value;
+  let list=[...S.bets].sort((a,b)=>(b.created||"").localeCompare(a.created||""));
+  if (f==="open") list=list.filter(b=>b.status==="open");
+  if (f==="settled") list=list.filter(b=>b.status!=="open");
+  if (sp!=="all") list=list.filter(b=>b.sport===sp);
+  if (!list.length){ t.append(el("tr",{}, el("td",{class:"muted",text: S.bets.length?"Inga spel matchar filtret.":"Inga spel loggade än. Logga från ett tips, kalkylatorn eller trav-kollen, eller lägg till manuellt."}))); return; }
+  t.append(el("tr",{}, ...["Datum","Match","Spel","Bolag","Odds","Edge","Insats","Resultat","Stängn.","CLV",""].map((h,i)=>el("th",{class: i>=4&&i!==7&&i!==10?"num":"",text:h}))));
+  for (const b of list){
+    const sel = el("select",{"aria-label":"Resultat", id:"st-"+b.id});
+    for (const [v,l] of [["open","Öppen"],["won","Vann"],["lost","Förlorade"],["void","Ogiltig"]]) sel.append(el("option",{value:v,selected:b.status===v},l));
+    sel.addEventListener("change",()=>patchBet(b,{status:sel.value, settledAt: sel.value==="open"?null:new Date().toISOString()}));
+    const cl = el("input",{class:"o",inputmode:"decimal","aria-label":"Stängningsodds",id:"cl-"+b.id,value: Number.isFinite(num(b.closingOdds))? String(b.closingOdds).replace(".",","):""});
+    cl.addEventListener("change",()=>{ const v=num(cl.value); patchBet(b,{closingOdds: Number.isFinite(v)&&v>1? v : null}); });
+    const c=clv(b), p=profit(b);
+    const del = el("button",{class:"ghost","aria-label":"Ta bort spel"},"✕");
+    const cell = el("td",{}, del);
+    del.addEventListener("click",()=>{ cell.replaceChildren(el("span",{class:"confirm"},"Ta bort?",
+      el("button",{onclick:async()=>{ try{ await S.db.doc("bets/"+b.id).delete(); toast("Spelet borttaget"); }catch(e){ toast("Kunde inte ta bort"); } }},"Ja"),
+      el("button",{onclick:()=>renderLog()},"Nej"))); });
+    t.append(el("tr",{},
+      el("td",{class:"small",text:(b.created||"").slice(0,10)}),
+      el("td",{}, el("div",{text:b.event}), el("div",{class:"small muted",text:[b.sport,b.league,b.kickoff?"start "+dt(b.kickoff):""].filter(Boolean).join(" · ")}),
+        b.score ? el("div",{class:"small"}, "Slutresultat ", el("b",{class:"mono",text:b.score}), b.autoSettled ? el("span",{class:"muted",title:"Resultatet hämtades och spelet avgjordes automatiskt. Du kan ändra det i listan.",text:" · auto"}) : null) : null),
+      el("td",{text:b.selection}), el("td",{class:"small",text:b.book}),
+      el("td",{class:"num mono",text:fmt(b.odds)}), el("td",{class:"num mono",text:pct(b.edge)}),
+      el("td",{class:"num mono",text:fmt(b.stake||1,1)}),
+      el("td",{}, sel, b.status!=="open"? el("div",{class:"small mono "+sgn(p),text:(p>0?"+":"")+fmt(p,2)+" e"}):null),
+      el("td",{class:"num"}, cl),
+      el("td",{class:"num mono "+sgn(c),text:pct(c)}), cell));
+  }
+}
+
+// ---------- KALKYLATOR ----------
+const calc = {
+  src:[{name:"Pinnacle",odds:[2.30,4.20,2.75]},{name:"Betfair",odds:[2.34,4.30,2.80]},{name:"Matchbook",odds:[2.32,4.25,2.78]}],
+  off:[{name:"Svenska Spel",exch:false,odds:[2.55,3.90,2.55]},{name:"Smarkets (börs)",exch:true,odds:[2.36,4.40,2.84]}]
+};
+const labels = () => $("#cWay").value==="3" ? ["1","X","2"] : ["1","2"];
+function oddsInput(arr,i,onc,lab){ const v=arr[i]; const inp=el("input",{class:"o",inputmode:"decimal","aria-label":lab,value:Number.isFinite(v)?String(v).replace(".",","):""}); inp.addEventListener("input",()=>{arr[i]=num(inp.value); onc();}); return inp; }
+function renderCalcTables(){
+  const L=labels();
+  const st=$("#srcTable"); st.replaceChildren(el("tr",{}, el("th",{text:"Källa"}), ...L.map(l=>el("th",{class:"num",text:l})), el("th",{class:"num",text:"Marginal"}), el("th",{})));
+  calc.src.forEach((s,ri)=>{
+    const name=el("input",{value:s.name,"aria-label":"Källans namn",style:"width:9em"}); name.addEventListener("input",()=>{s.name=name.value;renderCalcResult();});
+    const marg=el("td",{class:"num mono small muted"});
+    s._marg=marg;
+    st.append(el("tr",{}, el("td",{},name), ...L.map((l,i)=>el("td",{class:"num"},oddsInput(s.odds,i,renderCalcResult,`${s.name} ${l}`))), marg,
+      el("td",{}, el("button",{class:"ghost","aria-label":"Ta bort källa",onclick:()=>{calc.src.splice(ri,1);renderCalcTables();}},"✕"))));
+  });
+  const ot=$("#offTable"); ot.replaceChildren(el("tr",{}, el("th",{text:"Bolag"}), el("th",{text:"Börs"}), ...L.map(l=>el("th",{class:"num",text:l})), el("th",{})));
+  calc.off.forEach((o,ri)=>{
+    const name=el("input",{value:o.name,"aria-label":"Bolagets namn",style:"width:9em"}); name.addEventListener("input",()=>{o.name=name.value;renderCalcResult();});
+    const ex=el("input",{type:"checkbox","aria-label":"Spelbörs med kommission"}); ex.checked=!!o.exch; ex.addEventListener("change",()=>{o.exch=ex.checked;renderCalcResult();});
+    ot.append(el("tr",{}, el("td",{},name), el("td",{},ex), ...L.map((l,i)=>el("td",{class:"num"},oddsInput(o.odds,i,renderCalcResult,`${o.name} ${l}`))),
+      el("td",{}, el("button",{class:"ghost","aria-label":"Ta bort bolag",onclick:()=>{calc.off.splice(ri,1);renderCalcTables();}},"✕"))));
+  });
+  renderCalcResult();
+}
+function computeCalc(){
+  const L=labels(), k=L.length, c=S.settings.commission;
+  const per = calc.src.map(s=>{ const o=s.odds.slice(0,k); if (o.some(x=>!(x>1))) return null; return {name:s.name,probs:fairProbs(o),margin:o.reduce((a,x)=>a+1/x,0)-1}; });
+  calc.src.forEach((s,i)=>{ if (s._marg) s._marg.textContent = per[i]? pct(per[i].margin) : "–"; });
+  const ok=per.filter(Boolean);
+  if (!ok.length) return null;
+  const cons = L.map((_,i)=> ok.reduce((a,p)=>a+p.probs[i],0)/ok.length);
+  return L.map((l,i)=>{
+    let best=null;
+    for (const o of calc.off){ const raw=o.odds[i]; if (!(raw>1)) continue; const e=effOdds(raw,o.exch,c); if (!best||e>best.eff) best={name:o.name,raw,eff:e,exch:o.exch}; }
+    return {label:l, prob:cons[i], fair:1/cons[i], best, edge: best? cons[i]*best.eff-1 : NaN, n:ok.length};
+  });
+}
+function renderCalcResult(){
+  const t=$("#resTable"); t.replaceChildren();
+  const r=computeCalc(); const {thr}=todaysThreshold(); const st=S.settings;
+  if (!r){ t.append(el("tr",{},el("td",{class:"muted",text:"Fyll i odds för minst en källa för att få ett rättvist pris."}))); return; }
+  t.append(el("tr",{}, ...["Utfall","Konsensus","Rättvist odds","Bästa bolag","Odds (eff.)","Edge","Regel",""].map((h,i)=>el("th",{class:i>=1&&i<=5&&i!==3?"num":"",text:h}))));
+  for (const x of r){
+    const pass = x.best && x.best.eff>=st.minOdds && x.edge>=thr;
+    let chip;
+    if (!x.best) chip=el("span",{class:"chip no",text:"Inget odds"});
+    else if (x.best.eff<st.minOdds) chip=el("span",{class:"chip no",text:`Odds under ${fmt(st.minOdds)}`});
+    else if (x.edge>=thr) chip=el("span",{class:"chip ok",text:"Spela"});
+    else if (x.edge>0) chip=el("span",{class:"chip w",text:`Edge under ${pct(thr)}`});
+    else chip=el("span",{class:"chip no",text:"Inget värde"});
+    t.append(el("tr",{},
+      el("td",{class:"mono",text:x.label}),
+      el("td",{class:"num mono",text:fmt(x.prob*100,1)+" %"}),
+      el("td",{class:"num mono",text:fmt(x.fair)}),
+      el("td",{class:"small",text:x.best? x.best.name:"–"}),
+      el("td",{class:"num mono",text:x.best? fmt(x.best.eff)+(x.best.exch?" *":""):"–"}),
+      el("td",{class:"num mono "+sgn(x.edge),text:pct(x.edge)}),
+      el("td",{},chip),
+      el("td",{}, x.best? el("button",{class:pass?"pri":"",onclick:()=>logFromCalc(x)},"Logga"):null)));
+  }
+  t.append(el("tr",{}, el("td",{colspan:"8",class:"small muted",text:`Konsensus från ${r[0].n} källor. * efter ${fmt(st.commission*100,1)} % kommission.`})));
+}
+function logFromCalc(x){
+  const k=$("#cKick").value;
+  saveBet({created:new Date().toISOString(), event:$("#cEvent").value||"Match", sport:$("#cSport").value, league:"", kickoff:k? new Date(k).toISOString():"",
+    selection:x.label, book:x.best.name, odds:+x.best.eff.toFixed(3), prob:+x.prob.toFixed(4), edge:+x.edge.toFixed(4), stake:1, status:"open", source:"kalkylator",
+    sources: calc.src.map(s=>({name:s.name, odds: s.odds[labels().indexOf(x.label)]}))});
+}
+
+// ---------- TRAV ----------
+const trav=[{h:"1 Önas Prince",svs:4.80,atg:4.10},{h:"3 Hail Mary",svs:3.10,atg:2.45},{h:"5 Don Fanucci Zet",svs:7.50,atg:5.60},{h:"8 Global Badman",svs:12.0,atg:11.4}];
+function renderTrav(){
+  const st=S.settings; $("#tFac").textContent=fmt(st.travFactor); $("#tThr").textContent=fmt(st.travThreshold);
+  const t=$("#travTable"); t.replaceChildren(el("tr",{}, ...["Häst","SvS-odds","ATG-odds","Kvot","","",""].map((h,i)=>el("th",{class:i>=1&&i<=3?"num":"",text:h}))));
+  trav.forEach((r,ri)=>{
+    const name=el("input",{value:r.h,"aria-label":"Häst",style:"width:11em"}); name.addEventListener("input",()=>r.h=name.value);
+    const q=el("td",{class:"num mono"}), flag=el("td",{}), act=el("td",{});
+    const upd=()=>{
+      const v = r.svs*st.travFactor/r.atg;
+      q.textContent = Number.isFinite(v)? fmt(v,3):"–"; q.className="num mono "+(v>st.travThreshold?"pos":"");
+      flag.replaceChildren(Number.isFinite(v)? (v>st.travThreshold? el("span",{class:"chip ok",text:"Spela"}) : el("span",{class:"chip no",text:"Nej"})) : "");
+      act.replaceChildren(Number.isFinite(v)? el("button",{class: v>st.travThreshold?"pri":"", onclick:()=>{
+        const k=$("#tKick").value;
+        saveBet({created:new Date().toISOString(), event:$("#tRace").value||"Travlopp", sport:"Trav", league:"", kickoff:k?new Date(k).toISOString():"",
+          selection:r.h, book:"Svenska Spel", odds:r.svs, prob:+(st.travFactor/r.atg).toFixed(4), edge:+(v-1).toFixed(4), stake:1, status:"open", source:"trav", atgOdds:r.atg});
+      }},"Logga") : "");
+    };
+    const a=oddsInput(r,"svs",upd,"SvS-odds"), b=oddsInput(r,"atg",upd,"ATG-odds");
+    t.append(el("tr",{}, el("td",{},name), el("td",{class:"num"},a), el("td",{class:"num"},b), q, flag, act,
+      el("td",{}, el("button",{class:"ghost","aria-label":"Ta bort häst",onclick:()=>{trav.splice(ri,1);renderTrav();}},"✕"))));
+    upd();
+  });
+}
+
+// ---------- STATISTIK ----------
+function renderStats(){
+  const s=summarize(S.bets), st=S.settings;
+  const v=$("#stakeVerdict"); v.replaceChildren();
+  let chip, msg;
+  if (s.settled<50){ chip=el("span",{class:"chip no",text:"Behåll 1 enhet"}); msg=`${s.settled} av minst 50 avgjorda spel. För tidigt att höja insatsen.`; }
+  else if (s.pl>0 && (s.clv>0 || !Number.isFinite(s.clv))){ chip=el("span",{class:"chip ok",text:"Kan höja"}); msg=`${s.settled} avgjorda spel med ${fmt(s.pl,1)} enheter plus`+(Number.isFinite(s.clv)?` och ${pct(s.clv)} snitt-CLV.`:". Logga stängningsodds för att stärka bilden."); }
+  else { chip=el("span",{class:"chip w",text:"Behåll 1 enhet"}); msg=`${s.settled} avgjorda spel, resultat ${fmt(s.pl,1)} e, CLV ${pct(s.clv)}. Höj först när både resultat och CLV är positiva.`; }
+  v.append(chip, el("span",{text:msg}));
+
+  // cumulative chart
+  const settled=S.bets.filter(b=>b.status!=="open").sort((a,b)=>((a.settledAt||a.created)||"").localeCompare((b.settledAt||b.created)||""));
+  const box=$("#cumChart"); box.replaceChildren();
+  if (settled.length<2){ box.append(el("div",{class:"empty",text:"Kurvan visas när minst två spel är avgjorda."})); }
+  else {
+    let acc=0; const pts=[0,...settled.map(b=>acc+=profit(b))];
+    const W=700,H=220,pl=44,pr=12,pt=12,pb=26;
+    const mn=Math.min(0,...pts), mx=Math.max(0,...pts), span=(mx-mn)||1;
+    const X=i=>pl+i*(W-pl-pr)/(pts.length-1), Y=v=>pt+(mx-v)*(H-pt-pb)/span;
+    const step=niceStep(span/4); const ticks=[]; for(let t=Math.ceil(mn/step)*step;t<=mx+1e-9;t+=step) ticks.push(+t.toFixed(6));
+    const ns="http://www.w3.org/2000/svg"; const svg=document.createElementNS(ns,"svg"); svg.setAttribute("viewBox",`0 0 ${W} ${H}`); svg.setAttribute("class","chart"); svg.setAttribute("role","img"); svg.setAttribute("aria-label","Ackumulerat resultat i enheter per avgjort spel");
+    const add=(tag,a)=>{const e=document.createElementNS(ns,tag); for(const k in a) e.setAttribute(k,a[k]); svg.append(e); return e;};
+    for (const t of ticks){ add("line",{x1:pl,x2:W-pr,y1:Y(t),y2:Y(t),stroke:"var(--line)","stroke-width":t===0?1.5:1}); const tx=add("text",{x:pl-6,y:Y(t)+4,"text-anchor":"end","font-size":11,fill:"var(--muted)","font-family":"var(--f-mono)"}); tx.textContent=fmt(t,step<1?1:0); }
+    const line=pts.map((p,i)=>`${i?"L":"M"}${X(i).toFixed(1)},${Y(p).toFixed(1)}`).join("");
+    add("path",{d:`${line}L${X(pts.length-1)},${Y(0)}L${X(0)},${Y(0)}Z`,fill:"var(--accent-soft)",opacity:.7});
+    add("path",{d:line,fill:"none",stroke:"var(--accent)","stroke-width":2});
+    const last=pts.length-1; add("circle",{cx:X(last),cy:Y(pts[last]),r:4,fill:"var(--accent)"});
+    const lt=add("text",{x:X(last)-6,y:Y(pts[last])-8,"text-anchor":"end","font-size":12,"font-weight":600,fill:"var(--fg)","font-family":"var(--f-mono)"}); lt.textContent=(pts[last]>0?"+":"")+fmt(pts[last],1)+" e";
+    const xl=add("text",{x:W-pr,y:H-6,"text-anchor":"end","font-size":11,fill:"var(--muted)"}); xl.textContent=`${settled.length} spel`;
+    const x0=add("text",{x:pl,y:H-6,"font-size":11,fill:"var(--muted)"}); x0.textContent="0";
+    box.append(svg);
+  }
+
+  // per sport
+  const by={}; for (const b of S.bets) (by[b.sport||"Övrigt"] ||= []).push(b);
+  const rows=Object.entries(by).map(([k,l])=>[k,summarize(l)]);
+  bars($("#sportBars"), rows.map(([k,x])=>[k, x.pl, (x.pl>0?"+":"")+fmt(x.pl,1)+" e", `${x.settled} avgjorda, ROI ${pct(x.roi)}`]), "Inga avgjorda spel än.");
+  bars($("#clvBars"), rows.filter(([,x])=>x.clvN).map(([k,x])=>[k, x.clv, pct(x.clv), `${x.clvN} spel med stängningsodds`]), "Fyll i stängningsodds i loggen för att se CLV.");
+
+  // edge buckets
+  const et=$("#edgeTable"); et.replaceChildren(el("tr",{}, ...["Edge vid spel","Spel","Avgjorda","Resultat","ROI","Snitt-CLV"].map((h,i)=>el("th",{class:i?"num":"",text:h}))));
+  const B=[["Under 5 %",-1,0.05],["5–7,5 %",0.05,0.075],["7,5–10 %",0.075,0.10],["Över 10 %",0.10,9]];
+  for (const [l,a,b] of B){ const x=summarize(S.bets.filter(z=>Number.isFinite(z.edge)&&z.edge>=a&&z.edge<b)); if(!x.n) continue;
+    et.append(el("tr",{}, el("td",{text:l}), el("td",{class:"num mono",text:x.n}), el("td",{class:"num mono",text:x.settled}), el("td",{class:"num mono "+sgn(x.pl),text:fmt(x.pl,1)+" e"}), el("td",{class:"num mono "+sgn(x.roi),text:pct(x.roi)}), el("td",{class:"num mono "+sgn(x.clv),text:pct(x.clv)}))); }
+  if (et.rows.length===1) et.append(el("tr",{}, el("td",{colspan:"6",class:"muted",text:"Inga spel loggade än."})));
+}
+function niceStep(r){ const p=Math.pow(10,Math.floor(Math.log10(r||1))); const n=r/p; return (n<1.5?1:n<3?2:n<7?5:10)*p; }
+function bars(box, rows, emptyText){
+  box.replaceChildren(); const vals=rows.map(r=>r[1]).filter(Number.isFinite);
+  if (!vals.length){ box.append(el("div",{class:"empty",text:emptyText})); return; }
+  const m=Math.max(...vals.map(Math.abs))||1;
+  for (const [k,v,lab,title] of rows){ const w=Math.abs(v)/m*50;
+    const i=el("i",{style:`left:${v>=0?50:50-w}%;width:${w}%;background:${v>=0?"var(--pos)":"var(--neg)"}`});
+    box.append(el("div",{class:"bar",title}, el("span",{text:k}), el("div",{class:"t"},i), el("span",{class:"mono "+sgn(v),style:"text-align:right",text:lab}))); }
+}
+
+// ---------- REGLER ----------
+const RF=[["budgetKr",1],["minOdds",1],["minEdge",100],["raisedEdge",100],["crowd",1],["unitKr",1],["commission",100],["travFactor",1],["travThreshold",1]];
+function renderRules(){ for (const [k,m] of RF){ const i=$("#r_"+k); if (document.activeElement!==i) i.value=String(+(S.settings[k]*m).toFixed(4)).replace(".",","); } }
+$("#rForm").addEventListener("submit", async e=>{
+  e.preventDefault(); const n={...S.settings};
+  for (const [k,m] of RF){ const v=num($("#r_"+k).value); if (!Number.isFinite(v)) { toast("Kontrollera fältet "+k); return; } n[k]=v/m; }
+  if (!S.db){ S.settings=n; renderAll(); toast("Sparat bara i den här vyn"); return; }
+  try { await S.db.doc("config/rules").set(n); toast("Reglerna sparade"); } catch(err){ toast("Kunde inte spara: "+(err.message||err.code)); }
+});
+
+// ---------- manual add ----------
+$("#lAddToggle").addEventListener("click",()=>{ const f=$("#lAdd"); f.hidden=!f.hidden; if(!f.hidden) $("#mEvent").focus(); });
+$("#lAdd").addEventListener("submit", async e=>{
+  e.preventDefault(); const o=num($("#mOdds").value); if (!(o>1)){ toast("Oddset måste vara över 1"); return; }
+  const ed=num($("#mEdge").value);
+  const ok = await saveBet({created:new Date().toISOString(), event:$("#mEvent").value, sport:$("#mSport").value, league:"", kickoff:"", selection:$("#mSel").value,
+    book:$("#mBook").value, odds:o, edge: Number.isFinite(ed)? ed/100 : null, stake: num($("#mStake").value)||1, status:"open", source:"manuell"});
+  if (ok){ e.target.reset(); $("#mBook").value="Svenska Spel"; $("#mStake").value="1"; }
+});
+["#lFilter","#lSport"].forEach(s=>$(s).addEventListener("change",renderLog));
+$("#cWay").addEventListener("change",renderCalcTables);
+$("#addSrc").addEventListener("click",()=>{calc.src.push({name:"Ny källa",odds:[NaN,NaN,NaN]});renderCalcTables();});
+$("#addOff").addEventListener("click",()=>{calc.off.push({name:"Nytt bolag",exch:false,odds:[NaN,NaN,NaN]});renderCalcTables();});
+$("#addHorse").addEventListener("click",()=>{trav.push({h:"",svs:NaN,atg:NaN});renderTrav();});
+for (const s of ["#cSport","#mSport"]) for (const x of SPORTS) $(s).append(el("option",{value:x,selected:x==="Hockey"&&s==="#cSport"},x));
+for (const x of SPORTS) $("#lSport").append(el("option",{value:x},x));
+{ const d=new Date(); d.setHours(19,0,0,0); const iso=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,16); $("#cKick").value=iso; const d2=new Date(); d2.setHours(20,30,0,0); $("#tKick").value=new Date(d2-d2.getTimezoneOffset()*6e4).toISOString().slice(0,16); }
+
+// ---------- routing ----------
+const VIEWS=["tips","kalkyl","trav","logg","statistik","regler"];
+function route(){ const h=location.hash.slice(1); const v=VIEWS.includes(h)?h:"tips";
+  for (const x of VIEWS) $("#v-"+x).hidden = x!==v;
+  for (const a of $("#nav").querySelectorAll("a")) { if (a.getAttribute("href")==="#"+v) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); }
+}
+window.addEventListener("hashchange",route);
+
+function renderAll(){ renderKpis(); renderTips(); renderCalcResult(); renderTrav(); renderLog(); renderStats(); renderRules(); }
+
+// ---------- data ----------
+async function connect(){
+  let db=null;
+  try { db = window.claude && window.claude.use ? await window.claude.use("db") : null; } catch(e){ db=null; }
+  if (!db){ $("#sync").textContent="Ej ansluten: kalkylatorerna fungerar, men inget sparas"; renderAll(); return; }
+  S.db=db;
+  const timer=setTimeout(()=>{ if(!S.live) $("#sync").textContent="Loggen svarar inte än, visar det som finns"; },10000);
+  const onErr=e=>{ clearTimeout(timer); $("#sync").textContent="Anslutningen bröts. Ladda om sidan senare."; console.warn(e); };
+  const mark=m=>{ if(!m.fromCache){ S.live=true; clearTimeout(timer); $("#sync").textContent="Gemensam logg · synkad"; } };
+  db.collection("bets").onSnapshot(s=>{ S.bets=s.docs.map(d=>({id:d.id,...d.data()})); mark(s.metadata); renderKpis(); renderLog(); renderStats(); }, onErr);
+  db.collection("tips").onSnapshot(s=>{ S.tips=s.docs.map(d=>({id:d.id,...d.data()})); mark(s.metadata); renderTips(); renderCalcResult(); }, onErr);
+  db.doc("config/rules").onSnapshot(d=>{ if(d.exists) S.settings={...DEFAULTS,...d.data()}; renderAll(); }, onErr);
+  db.doc("config/job").onSnapshot(d=>{ S.job=d.exists? d.data():null; renderTips(); }, onErr);
+}
+
+route(); renderCalcTables(); renderAll(); connect();
+setInterval(()=>{ if(!document.hidden) renderTips(); }, 60000); // keep "odds from X min ago" current
+})();
+</script>

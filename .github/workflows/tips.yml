@@ -1,0 +1,32 @@
+name: Tips
+on:
+  schedule:
+    - cron: "0 9,16 * * *"   # 10:00 och 17:00 svensk vintertid (11 och 18 sommartid)
+  workflow_dispatch: {}
+permissions:
+  contents: read
+  actions: write             # för att hålla schemat aktivt (GitHub pausar annars efter 60 dagar)
+concurrency: { group: spelkoll-tips, cancel-in-progress: false }
+jobs:
+  tips:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Hämta odds, tips och resultat
+        run: python cloud.py tips
+        env:
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          APP_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+      - name: Håll schemat aktivt
+        if: always()
+        run: |
+          gh workflow enable tips.yml || true
+          gh workflow enable closing.yml || true
+        env:
+          GH_TOKEN: ${{ github.token }}
