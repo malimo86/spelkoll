@@ -45,6 +45,13 @@ begin
   if not found then raise exception 'Dokumentet %/% finns inte', c, i; end if;
 end $$;
 
+-- Behörigheter för Data API (inloggade medlemmar via RLS ovan, robotarna via service_role).
+grant usage on schema public to anon, authenticated, service_role;
+grant select, insert, update, delete on public.docs to authenticated, service_role;
+grant select on public.members to service_role;
+grant execute on function public.merge_doc(text, text, jsonb) to authenticated, service_role;
+grant execute on function public.is_member() to authenticated, service_role;
+
 -- Livesynk mellan era telefoner.
 do $$ begin
   alter publication supabase_realtime add table public.docs;
