@@ -1,7 +1,6 @@
 name: Stängningsodds
+# Startas av Supabase (pg_cron, se supabase/cron.sql) när ett öppet spel börjar inom 40 minuter.
 on:
-  schedule:
-    - cron: "*/15 * * * *"
   workflow_dispatch: {}
 permissions:
   contents: read

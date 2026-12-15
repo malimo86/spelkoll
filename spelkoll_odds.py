@@ -24,13 +24,22 @@ LEAGUES = {
     "soccer_turkey_super_league": ("Fotboll", "Süper Lig"),
     "soccer_switzerland_superleague": ("Fotboll", "Schweiz"),
 }
-# Tar över i tur och ordning när en liga ovan har uppehåll (inte aktiv).
+# Tar över i tur och ordning när en liga ovan saknar matcher inom HOURS_AHEAD (uppehåll, landslagsfönster).
+# Mellanstora ligor: de största (EPL, La Liga ...) är så effektiva att svenska bolag sällan avviker.
 RESERVE = {
-    "soccer_sweden_allsvenskan": ("Fotboll", "Allsvenskan"),
-    "soccer_norway_eliteserien": ("Fotboll", "Eliteserien"),
     "soccer_germany_bundesliga2": ("Fotboll", "2. Bundesliga"),
     "soccer_italy_serie_b": ("Fotboll", "Serie B"),
+    "soccer_belgium_first_div": ("Fotboll", "Belgien"),
+    "soccer_portugal_primeira_liga": ("Fotboll", "Portugal"),
+    "soccer_spl": ("Fotboll", "Skottland"),
+    "soccer_england_league1": ("Fotboll", "League One"),
+    "soccer_england_league2": ("Fotboll", "League Two"),
+    "soccer_germany_liga3": ("Fotboll", "3. Liga"),
+    "soccer_france_ligue_two": ("Fotboll", "Ligue 2"),
+    "soccer_poland_ekstraklasa": ("Fotboll", "Polen"),
     "soccer_greece_super_league": ("Fotboll", "Grekland"),
+    "soccer_sweden_allsvenskan": ("Fotboll", "Allsvenskan"),
+    "soccer_norway_eliteserien": ("Fotboll", "Eliteserien"),
 }
 SHARP = ["pinnacle", "betfair_ex_eu", "matchbook"]   # rättvist pris (spelar inte där)
 # Där vi spelar. Smarkets är en spelbörs: oddset räknas efter kommission.
@@ -180,8 +189,19 @@ def fetch_scores(key):
     return res
 
 
+def upcoming(sport_key, key, now):
+    """Antal matcher inom HOURS_AHEAD. Event-listan kostar inga krediter."""
+    url = f"https://api.the-odds-api.com/v4/sports/{sport_key}/events?" + urllib.parse.urlencode({"apiKey": key})
+    with urllib.request.urlopen(url, timeout=30) as r:
+        evs = json.load(r)
+    end = now + timedelta(hours=HOURS_AHEAD)
+    return sum(1 for e in evs if now < datetime.fromisoformat(e["commence_time"].replace("Z", "+00:00")) <= end)
+
+
 def pick_leagues(key):
-    """Aktiva ligor ur LEAGUES, fyllda upp till MAX_LEAGUES från RESERVE. Listan över ligor kostar inga krediter."""
+    """Upp till MAX_LEAGUES ligor som faktiskt har matcher inom HOURS_AHEAD: huvudlistan först, sedan RESERVE i tur
+    och ordning. Ligor utan matcher hoppas över så att ingen kredit går åt i onödan. Allt detta är gratis."""
+    now = datetime.now(timezone.utc)
     try:
         url = "https://api.the-odds-api.com/v4/sports?" + urllib.parse.urlencode({"apiKey": key})
         with urllib.request.urlopen(url, timeout=30) as r:
@@ -189,12 +209,21 @@ def pick_leagues(key):
     except Exception as e:
         print(f"Varning: kunde inte läsa aktiva ligor ({e}), kör huvudlistan", file=sys.stderr)
         return dict(LEAGUES)
-    chosen = {k: v for k, v in LEAGUES.items() if k in active}
-    for k, v in RESERVE.items():
+    chosen, counts = {}, {}
+    for k, v in list(LEAGUES.items()) + list(RESERVE.items()):
         if len(chosen) >= MAX_LEAGUES:
             break
-        if k in active:
+        if k not in active:
+            continue
+        try:
+            n = upcoming(k, key, now)
+        except Exception as e:
+            print(f"Varning: matcher {k}: {e}", file=sys.stderr)
+            n = 1  # osäkert: ta med hellre än att missa
+        counts[k] = n
+        if n > 0:
             chosen[k] = v
+    print("ligor: " + ", ".join(f"{v[1]} ({counts[k]})" for k, v in chosen.items()))
     return chosen
 
 
