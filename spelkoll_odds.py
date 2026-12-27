@@ -227,36 +227,45 @@ def pick_leagues(key):
     return chosen
 
 
+def consensus(ev):
+    """Marginalfria sannolikheter från de skarpa källorna: (utfall, bolagens odds, källor, {utfall: sannolikhet}).
+    None om källorna saknas eller säger emot varandra."""
+    books = {}
+    for bm in ev.get("bookmakers", []):
+        m = next((m for m in bm.get("markets", []) if m["key"] == "h2h"), None)
+        if not m:
+            continue
+        books[bm["key"]] = {o["name"]: float(o["price"]) for o in m["outcomes"]}
+    # Ett bolags odds räknas bara om de bildar en hel marknad (1/odds summerar till minst 1).
+    # Annars är det olika marknader, t.ex. 1X2 hos ett bolag och vinnare inkl. förlängning hos ett annat.
+    # En för hög marginal betyder tunn marknad eller platshållarodds (t.ex. 1,04/1,04/1,01 på en börs).
+    def margin(o): return sum(1 / x for x in o.values())
+    books = {b: o for b, o in books.items()
+             if 0.995 <= margin(o) <= (MAX_SHARP_MARGIN if b in SHARP else MAX_BOOK_MARGIN)}
+    sharp = [b for b in SHARP if b in books]
+    if len(sharp) < MIN_SHARP and sharp != ["pinnacle"]:
+        return None
+    names = list(books[sharp[0]].keys())
+    sharp = [b for b in sharp if set(books[b].keys()) == set(names)]
+    per = [fair_probs([books[b][n] for n in names]) for b in sharp]
+    # Källorna måste vara överens; annars är någon av dem gammal eller fel.
+    if len(per) > 1 and any(max(p[i] for p in per) - min(p[i] for p in per) > MAX_SOURCE_GAP for i in range(len(names))):
+        print(f"Hoppar över {ev['home_team']} – {ev['away_team']}: källorna säger emot varandra", file=sys.stderr)
+        return None
+    cons = {n: sum(p[i] for p in per) / len(per) for i, n in enumerate(names)}
+    return names, books, sharp, cons
+
+
 def analyse(events, sport, league, sport_key, rules, now):
     tips, latest = [], []
     for ev in events:
         ko = datetime.fromisoformat(ev["commence_time"].replace("Z", "+00:00"))
         if ko < now or ko > now + timedelta(hours=HOURS_AHEAD):
             continue
-        names = None
-        books = {}
-        for bm in ev.get("bookmakers", []):
-            m = next((m for m in bm.get("markets", []) if m["key"] == "h2h"), None)
-            if not m:
-                continue
-            books[bm["key"]] = {o["name"]: float(o["price"]) for o in m["outcomes"]}
-        # Ett bolags odds räknas bara om de bildar en hel marknad (1/odds summerar till minst 1).
-        # Annars är det olika marknader, t.ex. 1X2 hos ett bolag och vinnare inkl. förlängning hos ett annat.
-        # En för hög marginal betyder tunn marknad eller platshållarodds (t.ex. 1,04/1,04/1,01 på en börs).
-        def margin(o): return sum(1 / x for x in o.values())
-        books = {b: o for b, o in books.items()
-                 if 0.995 <= margin(o) <= (MAX_SHARP_MARGIN if b in SHARP else MAX_BOOK_MARGIN)}
-        sharp = [b for b in SHARP if b in books]
-        if len(sharp) < MIN_SHARP and sharp != ["pinnacle"]:
+        c = consensus(ev)
+        if not c:
             continue
-        names = list(books[sharp[0]].keys())
-        sharp = [b for b in sharp if set(books[b].keys()) == set(names)]
-        per = [fair_probs([books[b][n] for n in names]) for b in sharp]
-        # Källorna måste vara överens; annars är någon av dem gammal eller fel.
-        if len(per) > 1 and any(max(p[i] for p in per) - min(p[i] for p in per) > MAX_SOURCE_GAP for i in range(len(names))):
-            print(f"Hoppar över {ev['home_team']} – {ev['away_team']}: källorna säger emot varandra", file=sys.stderr)
-            continue
-        cons = {n: sum(p[i] for p in per) / len(per) for i, n in enumerate(names)}
+        names, books, sharp, cons = c
         event = f'{ev["home_team"]} – {ev["away_team"]}'
         for n in names:
             sel = "1" if n == ev["home_team"] else "2" if n == ev["away_team"] else "X" if n == "Draw" else n
@@ -268,6 +277,7 @@ def analyse(events, sport, league, sport_key, rules, now):
                 if not raw:
                     continue
                 latest.append({"eventId": ev["id"], "selection": sel, "book": tname, "odds": raw,
+                               "prob": round(cons[n], 4),
                                "minutesToStart": round((ko - now).total_seconds() / 60)})
                 if best is None or raw > best[1]:
                     best = (tb, raw)
@@ -297,7 +307,8 @@ def closing():
     """Stängningsläge: körs ofta (var 15:e min) av Windows schemaläggare, utan Claude.
     Läser watch.json (matcher med tips eller öppna spel) och hämtar odds för de som startar inom
     CLOSING_AHEAD_MIN minuter. Kostar bara krediter när en bevakad match är nära start.
-    Sparar i closing.json: {eventId: {fetchedAt, minutesToStart, odds: {bolag: {utfall: odds}}}}."""
+    Sparar i closing.json: {eventId: {fetchedAt, minutesToStart, odds: {bolag: {utfall: odds}},
+    fair: {utfall: sannolikhet utan marginal}}}."""
     now = datetime.now(timezone.utc)
     wp, cp = os.path.join(HERE, "watch.json"), os.path.join(HERE, "closing.json")
     try:
@@ -325,6 +336,7 @@ def closing():
             continue
         for ev in evs:
             ko = datetime.fromisoformat(ev["commence_time"].replace("Z", "+00:00"))
+            sel = lambda n: "1" if n == ev["home_team"] else "2" if n == ev["away_team"] else "X" if n == "Draw" else n
             odds = {}
             for bm in ev.get("bookmakers", []):
                 if bm["key"] not in TARGET:
@@ -332,10 +344,11 @@ def closing():
                 m = next((m for m in bm.get("markets", []) if m["key"] == "h2h"), None)
                 if not m:
                     continue
-                sel = lambda n: "1" if n == ev["home_team"] else "2" if n == ev["away_team"] else "X" if n == "Draw" else n
                 odds[TARGET[bm["key"]]] = {sel(o["name"]): float(o["price"]) for o in m["outcomes"]}
+            c = consensus(ev)  # rättvist stängningspris från de skarpa källorna, ingår i samma anrop
+            fair = {sel(n): round(q, 4) for n, q in c[3].items()} if c else {}
             done[ev["id"]] = {"fetchedAt": now.isoformat().replace("+00:00", "Z"),
-                              "minutesToStart": round((ko - now).total_seconds() / 60), "odds": odds}
+                              "minutesToStart": round((ko - now).total_seconds() / 60), "odds": odds, "fair": fair}
         log(f"stängning {sk}: {len(evs)} matcher, krediter kvar {left}")
     # rensa poster äldre än 7 dagar
     cutoff = (now - timedelta(days=7)).isoformat()

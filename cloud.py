@@ -217,12 +217,18 @@ def job_tips():
     latest = {(x["eventId"], x["selection"], x["book"]): x for x in out.get("latestOdds", [])}
     clv = 0
     for bid, b in bets.items():
-        if b.get("closingOdds") or not b.get("eventId"):
+        if (b.get("closingOdds") and b.get("closingProb")) or not b.get("eventId"):
             continue
         x = latest.get((b["eventId"], b.get("selection"), b.get("book")))
         if x and x["minutesToStart"] <= out.get("closeWindowMin", 90):
-            db_merge("bets", bid, {"closingOdds": x["odds"]})
-            clv += 1
+            patch = {}
+            if not b.get("closingOdds"):
+                patch["closingOdds"] = x["odds"]
+            if not b.get("closingProb") and x.get("prob"):
+                patch["closingProb"] = x["prob"]
+            if patch:
+                db_merge("bets", bid, patch)
+                clv += 1
 
     # Resultat
     scores = out.get("scores") or {}
@@ -285,11 +291,17 @@ def job_closing():
     n = 0
     for bid, b in bets.items():
         c = done.get(b.get("eventId") or "")
-        if not c or b.get("closingOdds"):
+        if not c:
             continue
+        patch = {}
         o = (c.get("odds") or {}).get(b.get("book"), {}).get(b.get("selection"))
-        if o:
-            db_merge("bets", bid, {"closingOdds": o})
+        if o and not b.get("closingOdds"):
+            patch["closingOdds"] = o
+        fair = (c.get("fair") or {}).get(b.get("selection"))
+        if fair and not b.get("closingProb"):
+            patch["closingProb"] = fair
+        if patch:
+            db_merge("bets", bid, patch)
             n += 1
     print(f"stängningsodds satta på {n} spel")
 
