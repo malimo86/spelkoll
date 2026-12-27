@@ -215,12 +215,15 @@ def job_tips():
 
     # CLV i reserv: senaste odds nära start, om stängningsjobbet missat
     latest = {(x["eventId"], x["selection"], x["book"]): x for x in out.get("latestOdds", [])}
+    # Stängningsjobbet tar priset närmare start. Bara när det är pausat (få krediter) godtas ett tidigare pris.
+    paused = core.CREDITS_LEFT is not None and core.CREDITS_LEFT < CLOSING_MIN
+    window = out.get("closeWindowMin", 90) if paused else 20
     clv = 0
     for bid, b in bets.items():
         if (b.get("closingOdds") and b.get("closingProb")) or not b.get("eventId"):
             continue
         x = latest.get((b["eventId"], b.get("selection"), b.get("book")))
-        if x and x["minutesToStart"] <= out.get("closeWindowMin", 90):
+        if x and x["minutesToStart"] <= window:
             patch = {}
             if not b.get("closingOdds"):
                 patch["closingOdds"] = x["odds"]
